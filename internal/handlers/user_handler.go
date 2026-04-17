@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"log"
@@ -48,12 +49,16 @@ func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	defer r.Body.Close()
 
+	// PRO FEATURE: Context Timeout (prevents hanging queries if DB is slow)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
 	query := `
 		INSERT INTO users (first_name, last_name, email) 
 		VALUES ($1, $2, $3) 
 		RETURNING id, created_at`
 	
-	err := h.DB.QueryRow(query, u.FirstName, u.LastName, u.Email).Scan(&u.ID, &u.CreatedAt)
+	err := h.DB.QueryRowContext(ctx, query, u.FirstName, u.LastName, u.Email).Scan(&u.ID, &u.CreatedAt)
 	if err != nil {
 		log.Printf("Error creating user: %v", err)
 		respondError(w, http.StatusInternalServerError, "Failed to create user. Email may already exist.")
@@ -68,7 +73,11 @@ func (h *UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 
 // GetUsers handles GET requests to retrieve all users
 func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
-	rows, err := h.DB.Query("SELECT id, first_name, last_name, email, created_at FROM users")
+	// PRO FEATURE: Context Timeout
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	rows, err := h.DB.QueryContext(ctx, "SELECT id, first_name, last_name, email, created_at FROM users")
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "Failed to fetch users")
 		return

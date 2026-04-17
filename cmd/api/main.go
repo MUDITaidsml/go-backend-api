@@ -1,13 +1,27 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/Mudit/go_http_server/internal/database"
 	"github.com/Mudit/go_http_server/internal/handlers"
 )
+
+// loggingMiddleware logs the incoming HTTP request and its processing time
+func loggingMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		log.Printf("📥 Started %s %s", r.Method, r.URL.Path)
+		next.ServeHTTP(w, r)
+		log.Printf("✅ Completed %s %s in %v", r.Method, r.URL.Path, time.Since(start))
+	})
+}
 
 func main() {
 	// Initialize Database Connection
@@ -48,14 +62,36 @@ func main() {
 	}
 
 	server := &http.Server{
-		Addr:    ":" + port,
-		Handler: mux,
+		Addr:         ":" + port,
+		Handler:      loggingMiddleware(mux), // Wrap mux with our professional middleware
+		IdleTimeout:  120 * time.Second,
+		ReadTimeout:  10 * time.Second,
+		WriteTimeout: 10 * time.Second,
 	}
 
-	log.Printf("🚀 Starting High-Performance Go Server on port %s...\n", port)
-	
-	// Start server (blocks until error)
-	if err := server.ListenAndServe(); err != nil {
-		log.Fatalf("Server failed to start: %v", err)
+	// ---------------------------------------------------------
+	// PRO FEATURE: Graceful Shutdown
+	// ---------------------------------------------------------
+	go func() {
+		log.Printf("🚀 Starting High-Performance Go Server on port %s...\n", port)
+		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("Server failed to start: %v", err)
+		}
+	}()
+
+	// Wait for interrupt signal to gracefully shut down the server
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+	log.Println("🛑 Shutting down server gracefully...")
+
+	// Create a deadline to wait for active connections to finish
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if err := server.Shutdown(ctx); err != nil {
+		log.Fatalf("Server forced to shutdown: %v", err)
 	}
+
+	log.Println("Server exited properly")
 }

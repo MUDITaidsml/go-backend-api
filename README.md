@@ -59,30 +59,65 @@ go run cmd/api/main.go
 
 ---
 
-## 📡 API Endpoints
+## 📡 API Endpoints & Sample Usage
 
-### 1. Health Check
-* **Endpoint:** `GET /health`
-* **Response:**
-  ```json
-  { "status": "healthy" }
-  ```
+Here is exactly how the server interacts with a client in real-time, outputting perfectly structured JSON.
 
-### 2. Create User
-* **Endpoint:** `POST /users`
-* **Payload:**
-  ```json
+### 1. System Health Check
+Verify the server and routing are active.
+**Request:**
+```bash
+curl -X GET http://localhost:8080/health
+```
+**Response (200 OK):**
+```json
+{
+  "status": "healthy"
+}
+```
+
+### 2. Create a New User (POST)
+Creates a user in the PostgreSQL database and triggers a background Goroutine to simulate sending a welcome email without blocking the HTTP response.
+**Request:**
+```bash
+curl -X POST http://localhost:8080/users \
+  -H "Content-Type: application/json" \
+  -d '{
+    "first_name": "Mudit",
+    "last_name": "Sharma",
+    "email": "mudit.sharma@example.com"
+  }'
+```
+**Response (201 Created):**
+```json
+{
+  "id": 1,
+  "first_name": "Mudit",
+  "last_name": "Sharma",
+  "email": "mudit.sharma@example.com",
+  "created_at": "2026-04-17T23:14:05.123Z"
+}
+```
+*(Server Terminal Output simultaneously logs: `[Goroutine] Successfully sent welcome email to: mudit.sharma@example.com`)*
+
+### 3. Retrieve All Users (GET)
+Fetches all user records securely from the PostgreSQL database.
+**Request:**
+```bash
+curl -X GET http://localhost:8080/users
+```
+**Response (200 OK):**
+```json
+[
   {
-    "first_name": "John",
-    "last_name": "Doe",
-    "email": "john.doe@example.com"
+    "id": 1,
+    "first_name": "Mudit",
+    "last_name": "Sharma",
+    "email": "mudit.sharma@example.com",
+    "created_at": "2026-04-17T23:14:05.123Z"
   }
-  ```
-* **Note:** *Triggers a background goroutine automatically.*
-
-### 3. Retrieve Users
-* **Endpoint:** `GET /users`
-* **Response:** Array of user objects securely fetched from PostgreSQL.
+]
+```
 
 ---
 ## 👨‍💻 Author

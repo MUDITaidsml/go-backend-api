@@ -117,10 +117,4 @@ curl -X GET http://localhost:8080/users
     "created_at": "2026-04-17T23:14:05.123Z"
   }
 ]
-```
 
----
-## 👨‍💻 Author
-**[Your Name]**  
-*Software Engineer (Backend Focus)*  
-[LinkedIn Profile] • [Portfolio/Website]
